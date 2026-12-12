@@ -74,4 +74,59 @@ class Randevu(TemelKayit):
             f"{super().ozet_bilgi()} | Hizmet: {self.hizmet_adi:<20} | "
             f"Ücret: {self.ucret:>7.2f} TL | Durum: {self.durum}"
         )
-    
+
+
+def ornek_veri_olustur():
+    ornek_liste = [
+        (1, "Ahmet Yılmaz", "2026-12-01", "10:00", "Klasik Masaj", 1200, 400, "Tamamlandı"),
+        (2, "Zeynep Kaya", "2026-12-01", "11:00", "Cilt Bakımı", 1500, 550, "Tamamlandı"),
+        (3, "Mehmet Demir", "2026-12-01", "14:00", "Sauna & Spa", 800, 200, "Tamamlandı"),
+        (4, "Elif Şahin", "2026-12-02", "09:00", "Pilates Seansı", 900, 250, "Tamamlandı"),
+        (5, "Caner Aydın", "2026-12-02", "13:00", "Diyetisyen Görüşmesi", 1000, 150, "İptal"),
+        (6, "Selin Yıldız", "2026-12-03", "10:00", "Cilt Bakımı", 1500, 550, "Tamamlandı"),
+        (7, "Burak Çelik", "2026-12-03", "15:00", "Klasik Masaj", 1200, 400, "Tamamlandı"),
+        (8, "Deniz Arslan", "2026-12-04", "11:00", "Sauna & Spa", 800, 200, "Tamamlandı"),
+        (9, "Merve Koç", "2026-12-04", "16:00", "Pilates Seansı", 900, 250, "Tamamlandı"),
+        (10, "Emre Kurt", "2026-12-05", "10:00", "Diyetisyen Görüşmesi", 1000, 150, "Tamamlandı"),
+        (11, "Ayşe Özkan", "2026-12-05", "12:00", "Klasik Masaj", 1200, 400, "İptal"),
+        (12, "Kerem Polat", "2026-12-06", "14:00", "Cilt Bakımı", 1500, 550, "Tamamlandı"),
+        (13, "İrem Aksoy", "2026-12-07", "09:00", "Sauna & Spa", 800, 200, "Tamamlandı"),
+        (14, "Onur Doğan", "2026-12-08", "11:00", "Pilates Seansı", 900, 250, "Tamamlandı"),
+        (15, "Gamze Tekin", "2026-12-09", "15:00", "Diyetisyen Görüşmesi", 1000, 150, "Tamamlandı"),
+        (16, "Tolga Yavuz", "2026-12-10", "10:00", "Klasik Masaj", 1200, 400, "Tamamlandı"),
+        (17, "Buse Erdem", "2026-12-12", "13:00", "Cilt Bakımı", 1500, 550, "Aktif"),
+        (18, "Kaan Güler", "2026-12-12", "14:00", "Sauna & Spa", 800, 200, "Aktif"),
+        (19, "Melis Bulut", "2026-12-13", "11:00", "Pilates Seansı", 900, 250, "Aktif"),
+        (20, "Arda Keskin", "2026-12-14", "16:00", "Klasik Masaj", 1200, 400, "Aktif"),
+    ]
+    randevular = [Randevu(*veri) for veri in ornek_liste]
+    verileri_kaydet(randevular)
+    return randevular
+
+
+def verileri_yukle():
+    if not os.path.exists(DOSYA_ADI) or os.path.getsize(DOSYA_ADI) == 0:
+        return ornek_veri_olustur()
+
+    try:
+        with open(DOSYA_ADI, "r", encoding="utf-8") as dosya:
+            ham_veri = json.load(dosya)
+            if not isinstance(ham_veri, list) or len(ham_veri) == 0:
+                return ornek_veri_olustur()
+            return [Randevu.sozlukten_olustur(item) for item in ham_veri]
+    except (json.JSONDecodeError, KeyError, ValueError, TypeError, IOError) as hata:
+        print(f"[UYARI] Dosya bozuk veya okunamadı ({hata}). Örnek veriler yeniden yükleniyor...")
+        return ornek_veri_olustur()
+
+
+def verileri_kaydet(randevular):
+    try:
+        with open(DOSYA_ADI, "w", encoding="utf-8") as dosya:
+            json.dump(
+                [r.sozluge_cevir() for r in randevular],
+                dosya,
+                ensure_ascii=False,
+                indent=4,
+            )
+    except IOError as hata:
+        print(f"[HATA] Veriler kaydedilemedi: {hata}")
