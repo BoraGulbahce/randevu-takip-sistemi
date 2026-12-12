@@ -130,3 +130,135 @@ def verileri_kaydet(randevular):
             )
     except IOError as hata:
         print(f"[HATA] Veriler kaydedilemedi: {hata}")
+
+
+def tarih_dogrula(tarih_str):
+    try:
+        datetime.strptime(tarih_str, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
+def saat_dogrula(saat_str):
+    try:
+        saat_obj = datetime.strptime(saat_str, "%H:%M")
+        return saat_obj.minute == 0
+    except ValueError:
+        return False
+
+
+def cakisma_var_mi(randevular, tarih, saat):
+    for r in randevular:
+        if r.tarih == tarih and r.saat == saat and r.durum == "Aktif":
+            return True
+    return False
+
+
+def randevu_ekle(randevular):
+    print("\n--- YENİ RANDEVU EKLE ---")
+    musteri_adi = input("Müşteri Adı Soyadı: ").strip()
+    if not musteri_adi:
+        print("[HATA] Müşteri adı boş bırakılamaz!")
+        return
+
+    tarih = input("Tarih (YYYY-AA-GG, örn: 2026-12-15): ").strip()
+    if not tarih_dogrula(tarih):
+        print("[HATA] Geçersiz tarih formatı! Lütfen YYYY-AA-GG şeklinde girin.")
+        return
+
+    saat = input("Saat (SS:00 tam saat, örn: 14:00): ").strip()
+    if not saat_dogrula(saat):
+        print("[HATA] Geçersiz saat! Her randevu 1 saat sürer, tam saat girin (örn: 10:00).")
+        return
+
+    if cakisma_var_mi(randevular, tarih, saat):
+        print(f"[UYARI] {tarih} tarihinde saat {saat} için zaten aktif bir randevu mevcut!")
+        return
+
+    print("\nHizmet Seçiniz:")
+    for kod, bilgi in HIZMETLER.items():
+        print(f"  {kod}. {bilgi['ad']} ({bilgi['fiyat']:.2f} TL)")
+
+    secim = input("Hizmet Numarası: ").strip()
+    if secim not in HIZMETLER:
+        print("[HATA] Geçersiz hizmet seçimi!")
+        return
+
+    secilen_hizmet = HIZMETLER[secim]
+    yeni_id = max([r.kayit_id for r in randevular], default=0) + 1
+
+    yeni_randevu = Randevu(
+        kayit_id=yeni_id,
+        musteri_adi=musteri_adi,
+        tarih=tarih,
+        saat=saat,
+        hizmet_adi=secilen_hizmet["ad"],
+        ucret=secilen_hizmet["fiyat"],
+        maliyet=secilen_hizmet["maliyet"],
+        durum="Aktif",
+    )
+
+    randevular.append(yeni_randevu)
+    verileri_kaydet(randevular)
+    print(f"[BAŞARILI] Randevu oluşturuldu: {yeni_randevu}")
+
+
+def randevulari_listele(randevular):
+    print("\n--- TÜM RANDEVULAR ---")
+    if not randevular:
+        print("Kayıtlı randevu bulunmamaktadır.")
+        return
+
+    for r in randevular:
+        print(r)
+
+
+def randevu_ara(randevular):
+    print("\n--- MÜŞTERİ ADINA GÖRE RANDEVU ARA ---")
+    aranan = input("Aranacak müşteri adı: ").strip().lower()
+    if not aranan:
+        print("[HATA] Arama metni boş olamaz.")
+        return
+
+    bulunanlar = [r for r in randevular if aranan in r.musteri_adi.lower()]
+    if not bulunanlar:
+        print(f"'{aranan}' ile eşleşen randevu bulunamadı.")
+    else:
+        print(f"\n{len(bulunanlar)} adet kayıt bulundu:")
+        for r in bulunanlar:
+            print(r)
+
+
+def randevu_durum_guncelle(randevular, yeni_durum):
+    baslik = "RANDEVU İPTAL ET" if yeni_durum == "İptal" else "RANDEVU TAMAMLA"
+    print(f"\n--- {baslik} ---")
+
+    aktifler = [r for r in randevular if r.durum == "Aktif"]
+    if not aktifler:
+        print("İşlem yapılabilecek aktif randevu bulunmuyor.")
+        return
+
+    for r in aktifler:
+        print(r)
+
+    try:
+        hedef_id = int(input("\nİşlem yapılacak Randevu ID numarasını girin: ").strip())
+        if hedef_id <= 0:
+            print("[HATA] ID numarası pozitif bir tam sayı olmalıdır!")
+            return
+    except ValueError:
+        print("[HATA] Lütfen geçerli bir sayısal ID girin!")
+        return
+
+    for r in randevular:
+        if r.kayit_id == hedef_id:
+            if r.durum != "Aktif":
+                print(f"[UYARI] Bu randevu zaten '{r.durum}' durumunda.")
+                return
+            r.durum = yeni_durum
+            verileri_kaydet(randevular)
+            print(f"[BAŞARILI] {hedef_id} ID'li randevu '{yeni_durum}' olarak güncellendi.")
+            return
+
+    print(f"[HATA] {hedef_id} ID'li randevu bulunamadı.")
