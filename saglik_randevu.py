@@ -262,3 +262,89 @@ def randevu_durum_guncelle(randevular, yeni_durum):
             return
 
     print(f"[HATA] {hedef_id} ID'li randevu bulunamadı.")
+
+
+def gelir_kar_hesapla(randevular):
+    print("\n--- GELİR, KÂR VE HİZMET ANALİZİ ---")
+    tamamlananlar = [r for r in randevular if r.durum == "Tamamlandı"]
+
+    if not tamamlananlar:
+        print("Henüz tamamlanmış bir randevu bulunmadığı için hesaplama yapılamıyor.")
+        return
+
+    ucretler_dizisi = np.array([r.ucret for r in tamamlananlar], dtype=float)
+    maliyetler_dizisi = np.array([r.maliyet for r in tamamlananlar], dtype=float)
+
+    toplam_gelir = float(np.sum(ucretler_dizisi))
+    toplam_maliyet = float(np.sum(maliyetler_dizisi))
+    net_kar = toplam_gelir - toplam_maliyet
+    kar_yuzdesi = (net_kar / toplam_gelir) * 100 if toplam_gelir > 0 else 0.0
+    ortalama_ucret = float(np.mean(ucretler_dizisi))
+
+    print(f"Tamamlanan Randevu Sayısı : {len(tamamlananlar)}")
+    print(f"Toplam Gelir (Ciro)       : {toplam_gelir:.2f} TL")
+    print(f"Toplam Maliyet            : {toplam_maliyet:.2f} TL")
+    print(f"Net Kâr                   : {net_kar:.2f} TL")
+    print(f"Kâr Yüzdesi (Marj)        : %{kar_yuzdesi:.2f}")
+    print(f"Ortalama Hizmet Ücreti    : {ortalama_ucret:.2f} TL (NumPy)")
+
+    df = pd.DataFrame([r.sozluge_cevir() for r in tamamlananlar])
+    df["kar"] = df["ucret"] - df["maliyet"]
+
+    ozet_tablo = (
+        df.groupby("hizmet_adi")
+        .agg(
+            Tamamlanan_Adet=("kayit_id", "count"),
+            Toplam_Gelir_TL=("ucret", "sum"),
+            Toplam_Kar_TL=("kar", "sum"),
+        )
+        .reset_index()
+    )
+    ozet_tablo["Kar_Yuzdesi"] = (
+        (ozet_tablo["Toplam_Kar_TL"] / ozet_tablo["Toplam_Gelir_TL"]) * 100
+    ).round(2)
+    ozet_tablo.rename(columns={"hizmet_adi": "Hizmet Türü"}, inplace=True)
+
+    print("\n--- HİZMET TÜRLERİNE GÖRE DAĞILIM (PANDAS) ---")
+    print(ozet_tablo.to_string(index=False))
+
+
+def menu():
+    randevular = verileri_yukle()
+
+    while True:
+        print("\n==============================================")
+        print("   SAĞLIKLI YAŞAM KOMPLEKSİ RANDEVU SİSTEMİ")
+        print("==============================================")
+        print("1. Randevu Ekle")
+        print("2. Randevuları Listele")
+        print("3. Randevu Ara (Müşteri Adına Göre)")
+        print("4. Randevu İptal Et")
+        print("5. Randevu Tamamla")
+        print("6. Gelir / Kâr Hesapla (NumPy & Pandas)")
+        print("0. Çıkış")
+        print("----------------------------------------------")
+
+        secim = input("Seçiminiz: ").strip()
+
+        if secim == "1":
+            randevu_ekle(randevular)
+        elif secim == "2":
+            randevulari_listele(randevular)
+        elif secim == "3":
+            randevu_ara(randevular)
+        elif secim == "4":
+            randevu_durum_guncelle(randevular, "İptal")
+        elif secim == "5":
+            randevu_durum_guncelle(randevular, "Tamamlandı")
+        elif secim == "6":
+            gelir_kar_hesapla(randevular)
+        elif secim == "0":
+            print("Veriler kaydedildi. Programdan çıkılıyor...")
+            break
+        else:
+            print("[HATA] Geçersiz menü seçimi! Lütfen 0-6 arasında bir değer girin.")
+
+
+if __name__ == "__main__":
+    menu()
